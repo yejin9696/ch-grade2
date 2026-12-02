@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>나를 표현하는 키워드 찾기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{
+    --paper:#F3F1E7;
+    --paper-card:#FBFAF5;
+    --ink:#20283A;
+    --ink-soft:#5B6472;
+    --seal:#B23A2E;
+    --seal-dark:#8E2C22;
+    --sage:#6E7860;
+    --line-gold:#B99A4E;
+    --line-faint:rgba(32,40,58,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Noto Sans KR', sans-serif;
+    background:
+      repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(32,40,58,0.035) 28px),
+      var(--paper);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding: 28px 14px 60px;
+  }
+  .frame{ width:100%; max-width:640px; }
+  .doc{
+    background:var(--paper-card);
+    border:1px solid var(--line-faint);
+    border-radius:2px;
+    box-shadow:0 1px 0 rgba(32,40,58,0.06), 0 18px 40px -24px rgba(32,40,58,0.35);
+    padding:34px 30px 30px;
+    position:relative;
+    overflow:hidden;
+  }
+  .doc::before{
+    content:"";
+    position:absolute; top:0;left:0;right:0;height:6px;
+    background:repeating-linear-gradient(90deg, var(--seal) 0 10px, transparent 10px 20px);
+    opacity:0.9;
+  }
+  .eyebrow{
+    display:flex; align-items:center; gap:10px;
+    font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:0.14em;
+    color:var(--ink-soft); text-transform:uppercase; margin-top:6px;
+  }
+  .eyebrow .mark{
+    width:16px;height:16px; border:1.5px solid var(--seal); border-radius:3px;
+    display:inline-flex;align-items:center;justify-content:center; color:var(--seal);
+    font-size:9px;font-weight:700;
+  }
+  h1{
+    font-family:'Noto Serif KR', serif; font-weight:900; font-size:28px;
+    line-height:1.32; margin:14px 0 8px; letter-spacing:-0.01em;
+  }
+  .sub{ font-size:14px; color:var(--ink-soft); line-height:1.65; margin:0 0 20px; }
+  .step-tag{
+    font-size:11.5px; font-weight:700; color:var(--seal); letter-spacing:0.06em;
+    text-transform:uppercase; margin-bottom:8px;
+  }
+  .domain-tags{ display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 22px; }
+  .tag{
+    font-size:12.5px; font-weight:500; padding:6px 12px; border:1px solid var(--line-faint);
+    border-radius:999px; color:var(--ink-soft); background:rgba(32,40,58,0.02);
+    display:flex;align-items:center;gap:6px;
+  }
+  .tag .dot{width:6px;height:6px;border-radius:50%;}
+  .notice{
+    background:rgba(110,120,96,0.08); border:1px solid rgba(110,120,96,0.25);
+    border-radius:6px; padding:14px 16px; font-size:13px; line-height:1.7;
+    color:#3F4638; margin-bottom:22px;
+  }
+  .notice b{color:var(--sage);}
+  label.field-label{
+    display:block; font-size:12.5px; font-weight:700; color:var(--ink-soft);
+    margin-bottom:8px; margin-top:18px; letter-spacing:0.02em;
+  }
+  label.field-label:first-of-type{margin-top:0;}
+  .field-hint{font-size:11.5px; color:#9AA1AC; font-weight:400; margin-left:6px;}
+  input[type=text]{
+    width:100%; font-family:inherit; font-size:15px; padding:13px 14px;
+    border:1.5px solid var(--line-faint); border-radius:6px; background:#fff;
+    color:var(--ink); outline:none; transition:border-color .15s;
+  }
+  input[type=text]:focus{border-color:var(--seal);}
+  textarea{
+    width:100%; font-family:inherit; font-size:14px; padding:12px 14px;
+    border:1.5px solid var(--line-faint); border-radius:6px; background:#fff;
+    color:var(--ink); outline:none; resize:vertical; min-height:70px; line-height:1.6;
+    transition:border-color .15s;
+  }
+  textarea:focus{border-color:var(--seal);}
+  textarea::placeholder, input::placeholder{color:#9AA1AC;}
+  .btn{
+    appearance:none;border:none;cursor:pointer; font-family:'Noto Sans KR',sans-serif;
+    font-weight:700; border-radius:6px; transition:transform .12s ease, opacity .12s ease;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{
+    width:100%; margin-top:24px; padding:15px 18px; background:var(--seal);
+    color:#fff; font-size:15.5px; display:flex;align-items:center;justify-content:center;gap:8px;
+  }
+  .btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+  .btn-primary:hover:not(:disabled){background:var(--seal-dark);}
+
+  /* Quiz screen */
+  .progress-row{ display:flex;align-items:center;gap:12px;margin-bottom:22px; }
+  .progress-track{ flex:1;height:5px;background:var(--line-faint);border-radius:99px;overflow:hidden; }
+  .progress-fill{ height:100%;background:var(--seal);border-radius:99px;transition:width .35s ease; }
+  .progress-num{ font-family:'IBM Plex Mono',monospace; font-size:12.5px;color:var(--ink-soft);white-space:nowrap; }
+  .q-domain{ font-size:11.5px;font-weight:700;color:var(--sage);letter-spacing:0.08em; text-transform:uppercase;margin-bottom:10px; }
+  .q-situation{ font-family:'Noto Serif KR',serif; font-size:19px;font-weight:700;line-height:1.55; margin-bottom:22px; }
+  .options{display:flex;flex-direction:column;gap:10px;}
+  .opt{
+    text-align:left; padding:14px 16px; border:1.5px solid var(--line-faint); border-radius:8px;
+    background:#fff; font-size:14.5px; line-height:1.5; color:var(--ink); cursor:pointer;
+    display:flex;gap:10px;align-items:flex-start;
+  }
+  .opt:hover{border-color:var(--seal);background:rgba(178,58,46,0.04);}
+  .opt .letter{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; font-weight:500; color:var(--ink-soft);
+    border:1px solid var(--line-faint);border-radius:4px; width:20px;height:20px;flex:none;
+    display:flex;align-items:center;justify-content:center; margin-top:1px;
+  }
+  .quiz-footer{ margin-top:20px;display:flex;justify-content:space-between;align-items:center; }
+  .back-link{
+    background:none;border:none;color:var(--ink-soft);font-size:13px;cursor:pointer;
+    font-family:inherit;padding:6px 0;
+  }
+  .back-link:hover{color:var(--ink);}
+
+  /* Reflection screen */
+  .kw-picker{
+    display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; margin-top:6px;
+  }
+  .kw-chip{
+    display:flex;align-items:center;gap:8px;
+    border:1.5px solid var(--line-faint); border-radius:6px; padding:9px 11px;
+    font-size:13px; cursor:pointer; background:#fff; user-select:none;
+  }
+  .kw-chip .box{
+    width:15px;height:15px;border:1.5px solid var(--ink-soft);border-radius:3px;flex:none;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .kw-chip.checked{border-color:var(--seal); background:rgba(178,58,46,0.05);}
+  .kw-chip.checked .box{background:var(--seal);border-color:var(--seal);}
+  .kw-chip.checked .box::after{content:"✓";color:#fff;font-size:10px;font-weight:700;}
+  .kw-chip .dot{width:6px;height:6px;border-radius:50%;flex:none;}
+  .kw-limit-note{font-size:11.5px;color:#9AA1AC;margin-top:8px;}
+
+  /* Result screen */
+  .result-head{text-align:center;margin-bottom:6px;}
+  .name-line{ text-align:center;font-family:'Noto Serif KR',serif;font-size:15.5px;margin-bottom:2px;color:var(--ink-soft); }
+  .name-line b{color:var(--ink);}
+  .keyword-grid{ display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 6px; }
+  .kw-card{
+    background:#fff; border:1.5px solid var(--line-faint); border-radius:10px;
+    padding:16px 14px 14px; position:relative; opacity:0; transform:scale(0.6) rotate(-6deg);
+  }
+  .kw-card.show{ animation:stampIn .4s cubic-bezier(.2,1.5,.4,1) forwards; }
+  @keyframes stampIn{
+    0%{opacity:0;transform:scale(1.4) rotate(-8deg);}
+    60%{opacity:1;transform:scale(0.96) rotate(1deg);}
+    100%{opacity:1;transform:scale(1) rotate(0deg);}
+  }
+  .kw-domain{ font-size:10.5px;font-weight:700;color:var(--sage);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px; }
+  .kw-word{ font-family:'Noto Serif KR',serif;font-weight:900;font-size:18px;color:var(--seal); }
+  .extra-kw-row{ display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 4px; }
+  .extra-kw-pill{
+    font-size:12.5px;padding:6px 12px;border-radius:999px;background:rgba(62,92,118,0.08);
+    color:#3E5C76;border:1px solid rgba(62,92,118,0.22);
+  }
+  .note-block{
+    background:#fff; border:1px solid var(--line-faint); border-radius:8px;
+    padding:13px 15px; margin-top:12px;
+  }
+  .note-block-label{ font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-bottom:6px; }
+  .note-block-body{ font-size:13.5px;line-height:1.7;color:var(--ink);white-space:pre-wrap; }
+  .share-note{
+    text-align:center; font-family:'Noto Serif KR',serif; font-weight:700; font-size:14.5px;
+    margin:20px 0 4px; color:var(--ink);
+  }
+  .share-note span{color:var(--seal);}
+  .result-actions{display:flex;gap:10px;margin-top:20px;}
+  .btn-ghost{
+    flex:1; padding:13px 14px; background:#fff; border:1.5px solid var(--line-faint);
+    color:var(--ink); font-size:13.5px;
+  }
+  .btn-ghost:hover{border-color:var(--ink-soft);}
+  .btn-primary.small{margin-top:0;flex:1;}
+  .footnote{
+    margin-top:26px; font-size:11.5px; color:var(--ink-soft); line-height:1.7;
+    border-top:1px dashed var(--line-faint); padding-top:14px;
+  }
+  .hidden{display:none !important;}
+  @media (max-width:420px){
+    .doc{padding:26px 18px 22px;}
+    h1{font-size:23px;}
+    .q-situation{font-size:17px;}
+    .kw-picker{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="doc" id="doc">
+
+    <!-- SCREEN 1: INTRO / BASIC INFO -->
+    <div id="screen-intro">
+      <div class="eyebrow"><span class="mark">記</span> 자기 이해 진단 · 생활기록부 행동특성 참고자료</div>
+      <h1>나를 표현하는<br>키워드 찾기</h1>
+      <p class="sub">몇 가지 상황 선택 문항과 짧은 서술형 질문으로, 나를 잘 보여주는 키워드와 한 해의 기록을 함께 정리해요.</p>
+
+      <div class="domain-tags">
+        <span class="tag"><span class="dot" style="background:#8A9A73"></span>생활 · 3영역</span>
+        <span class="tag"><span class="dot" style="background:#B23A2E"></span>인성 · 4영역</span>
+        <span class="tag"><span class="dot" style="background:#3E5C76"></span>학습 · 5영역</span>
+      </div>
+
+      <div class="notice">
+        <b>안내.</b> 정답이 있는 검사가 아니에요. 각 상황에서 <b>내가 진짜로 할 것 같은 행동</b>을 솔직하게 골라주세요. 결과는 담임 선생님께 <b>생활기록부 행동특성 및 종합의견</b> 작성 참고자료로 전달할 수 있어요.
+      </div>
+
+      <label class="field-label" for="nameInput">이름 <span class="field-hint">(필수)</span></label>
+      <input type="text" id="nameInput" placeholder="이름을 입력해 주세요" maxlength="12">
+
+      <label class="field-label" for="classNoInput">반번호 <span class="field-hint">(예: 21305 - 2학년 13반 5번)</span></label>
+      <input type="text" id="classNoInput" placeholder="예: 21305" maxlength="10">
+
+      <button class="btn btn-primary" id="startBtn" disabled>시작하기 →</button>
+    </div>
+
+    <!-- SCREEN 2: QUIZ (situational, shortened) -->
+    <div id="screen-quiz" class="hidden">
+      <div class="step-tag">STEP 1 · 상황 선택</div>
+      <div class="progress-row">
+        <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+        <div class="progress-num" id="progressNum">01 / 12</div>
+      </div>
+      <div class="q-domain" id="qDomain">생활</div>
+      <div class="q-situation" id="qSituation">상황 텍스트</div>
+      <div class="options" id="qOptions"></div>
+      <div class="quiz-footer">
+        <button class="back-link" id="backBtn">← 이전 문항</button>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: REFLECTION (open text + keyword picker, like reference form) -->
+    <div id="screen-reflect" class="hidden">
+      <div class="step-tag">STEP 2 · 나를 돌아보며</div>
+      <h1 style="font-size:22px;">몇 가지만 더 적어주세요</h1>
+      <p class="sub">선생님이 미처 몰랐을 나의 모습을 짧게 남겨주세요. 모두 선택 입력이에요.</p>
+
+      <label class="field-label" for="activityInput">학급에서 한 활동</label>
+      <textarea id="activityInput" placeholder="예: 학급 부반장, 체육대회 계주 대표, 조별과제 발표 담당, 학급 문고 정리 등"></textarea>
+
+      <label class="field-label" for="strengthInput">나의 장점</label>
+      <textarea id="strengthInput" placeholder="예: 처음 만난 친구에게도 먼저 다가가서 어색함을 풀어주는 편이다"></textarea>
+
+      <label class="field-label" for="weaknessInput">단점 · 약점 → 극복 노력</label>
+      <textarea id="weaknessInput" placeholder="예: 낯을 가리는 편이라, 조별 활동에서 먼저 말을 걸어보려 노력하고 있다"></textarea>
+
+      <label class="field-label">나를 표현하는 키워드 더 고르기 <span class="field-hint">(최대 6개, 선택)</span></label>
+      <div class="kw-picker" id="kwPicker"></div>
+      <div class="kw-limit-note" id="kwLimitNote">0 / 6 선택됨</div>
+
+      <button class="btn btn-primary" id="submitBtn">결과 확인하기 →</button>
+    </div>
+
+    <!-- SCREEN 4: RESULT -->
+    <div id="screen-result" class="hidden">
+      <div class="eyebrow"><span class="mark">記</span> 진단 결과</div>
+      <div class="result-head"><h1 style="font-size:23px;">키워드가 확정되었습니다</h1></div>
+      <p class="name-line"><b id="resultName">-</b> <span id="resultClassNo"></span></p>
+
+      <div class="keyword-grid" id="kwGrid"></div>
+      <div class="extra-kw-row" id="extraKwRow"></div>
+
+      <div id="activityNote" class="note-block hidden">
+        <div class="note-block-label">📌 학급에서 한 활동</div>
+        <div class="note-block-body" id="activityNoteBody"></div>
+      </div>
+      <div id="strengthNote" class="note-block hidden">
+        <div class="note-block-label">💪 나의 장점</div>
+        <div class="note-block-body" id="strengthNoteBody"></div>
+      </div>
+      <div id="weaknessNote" class="note-block hidden">
+        <div class="note-block-label">🌱 단점 · 약점 → 극복 노력</div>
+        <div class="note-block-body" id="weaknessNoteBody"></div>
+      </div>
+
+      <p class="share-note">이 기록을 <span>선생님께 공유</span>해 주세요!</p>
+
+      <div class="result-actions">
+        <button class="btn btn-ghost" id="restartBtn">다시 하기</button>
+        <button class="btn btn-primary small" id="saveBtn">결과 이미지 저장</button>
+      </div>
+
+      <div class="footnote">
+        본 진단은 학생의 자기 이해를 돕기 위한 자가 보고식 참고자료이며, 생활기록부 행동특성 및 종합의견 작성 시에는 담임교사의 관찰과 평가가 함께 반영되어야 합니다.
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const DOMAINS = {
+  life:  { label:"생활", color:"#8A9A73" },
+  char:  { label:"인성", color:"#B23A2E" },
+  study: { label:"학습", color:"#3E5C76" }
+};
+
+/* 12 subareas, ONE representative situational question each (shortened from 36 -> 12) */
+const SUBAREAS = [
+  { id:"community", domain:"life", name:"공동체 활동", keyword:"협업능력",
+    situation:"조별 과제에서 역할을 나눠야 할 때, 나는",
+    options:[
+      {t:"내가 먼저 나서서 역할을 정리하고 조율한다", s:4},
+      {t:"다른 사람 의견을 들으며 함께 역할을 정한다", s:3},
+      {t:"정해진 역할이 있으면 그대로 따른다", s:2},
+      {t:"역할 배정에는 크게 관여하지 않는다", s:1}
+    ]},
+  { id:"norms", domain:"life", name:"규범과 갈등 해소", keyword:"중재능력",
+    situation:"친구들 사이에 다툼이 생겼을 때, 나는",
+    options:[
+      {t:"양쪽 이야기를 듣고 갈등을 풀 방법을 함께 찾는다", s:4},
+      {t:"필요하면 나서서 오해를 풀어준다", s:3},
+      {t:"둘이 알아서 풀도록 지켜본다", s:2},
+      {t:"굳이 끼어들지 않는다", s:1}
+    ]},
+  { id:"sharing", domain:"life", name:"나눔과 봉사", keyword:"봉사정신",
+    situation:"학급이나 학교 봉사활동 기회가 생겼을 때, 나는",
+    options:[
+      {t:"적극적으로 참여하고 싶어한다", s:4},
+      {t:"시간이 맞으면 참여한다", s:3},
+      {t:"필요하면 참여하지만 먼저 찾진 않는다", s:2},
+      {t:"가능하면 참여를 피한다", s:1}
+    ]},
+  { id:"social", domain:"char", name:"친화력", keyword:"친화력",
+    situation:"새 학기, 낯선 친구들과 처음 만났을 때, 나는",
+    options:[
+      {t:"먼저 말을 걸고 친해지려 노력한다", s:4},
+      {t:"말을 걸어오면 반갑게 응한다", s:3},
+      {t:"시간이 지나며 자연스럽게 친해진다", s:2},
+      {t:"먼저 다가가기보다 지켜보는 편이다", s:1}
+    ]},
+  { id:"positive", domain:"char", name:"긍정성", keyword:"긍정적 태도",
+    situation:"원하는 결과가 나오지 않았을 때, 나는",
+    options:[
+      {t:"실망보다는 다음 기회를 생각하며 넘어간다", s:4},
+      {t:"잠깐 아쉬워하지만 곧 털어낸다", s:3},
+      {t:"한동안 신경이 쓰이는 편이다", s:2},
+      {t:"오래 마음에 담아두는 편이다", s:1}
+    ]},
+  { id:"active", domain:"char", name:"적극성", keyword:"적극성",
+    situation:"수업 중 발표자나 역할을 뽑아야 할 때, 나는",
+    options:[
+      {t:"먼저 손을 들고 나선다", s:4},
+      {t:"필요하면 나서기도 한다", s:3},
+      {t:"지목받으면 그때 맡는다", s:2},
+      {t:"가능하면 맡지 않으려 한다", s:1}
+    ]},
+  { id:"selfmgmt", domain:"char", name:"자기관리", keyword:"자기조절능력",
+    situation:"감정이 상하는 일이 생겼을 때, 나는",
+    options:[
+      {t:"감정을 가라앉히고 차분하게 대응한다", s:4},
+      {t:"잠깐 티가 나도 금방 추스른다", s:3},
+      {t:"표정이나 말투에 감정이 좀 드러나는 편이다", s:2},
+      {t:"감정이 그대로 드러나는 편이다", s:1}
+    ]},
+  { id:"attitude", domain:"study", name:"수업태도", keyword:"학업성실성",
+    situation:"수행평가나 과제 마감이 다가올 때, 나는",
+    options:[
+      {t:"미리 계획을 세워 여유 있게 준비한다", s:4},
+      {t:"마감 전에는 마무리해둔다", s:3},
+      {t:"마감에 임박해서야 시작한다", s:2},
+      {t:"마감을 넘기는 경우도 있다", s:1}
+    ]},
+  { id:"solving", domain:"study", name:"문제해결 능력", keyword:"문제해결능력",
+    situation:"풀리지 않는 어려운 문제를 마주했을 때, 나는",
+    options:[
+      {t:"다양한 방법을 시도하며 끝까지 풀어본다", s:4},
+      {t:"몇 가지 방법을 시도해본다", s:3},
+      {t:"어느 정도 시도하다 답을 찾아본다", s:2},
+      {t:"빨리 답이나 도움을 구하는 편이다", s:1}
+    ]},
+  { id:"reading", domain:"study", name:"독서와 논리", keyword:"논리력",
+    situation:"글이나 이야기의 흐름을 파악해야 할 때, 나는",
+    options:[
+      {t:"전개와 인과관계를 정확히 짚어낸다", s:4},
+      {t:"대체로 흐름을 잘 따라간다", s:3},
+      {t:"핵심 줄거리 정도만 파악한다", s:2},
+      {t:"세부 흐름을 놓칠 때가 있다", s:1}
+    ]},
+  { id:"interest", domain:"study", name:"학업 흥미 및 성취", keyword:"지적호기심",
+    situation:"궁금한 것이 생겼을 때, 나는",
+    options:[
+      {t:"스스로 찾아보고 알아낼 때까지 파고든다", s:4},
+      {t:"궁금하면 찾아보는 편이다", s:3},
+      {t:"여유가 있을 때 찾아본다", s:2},
+      {t:"굳이 찾아보지 않는 편이다", s:1}
+    ]},
+  { id:"subject", domain:"study", name:"교과 활동", keyword:"창의적 사고력",
+    situation:"과제나 발표에서 아이디어를 내야 할 때, 나는",
+    options:[
+      {t:"남들과 다른 새로운 접근을 시도한다", s:4},
+      {t:"기존 방식에 나만의 아이디어를 더한다", s:3},
+      {t:"무난한 방식으로 정리한다", s:2},
+      {t:"예시나 정해진 형식을 따르는 편이다", s:1}
+    ]}
+];
+
+const DOMAIN_SUBAREAS = {
+  life:  SUBAREAS.filter(s=>s.domain==="life"),
+  char:  SUBAREAS.filter(s=>s.domain==="char"),
+  study: SUBAREAS.filter(s=>s.domain==="study")
+};
+
+/* Full keyword pool for the manual picker (Step 2), pulled from the broader keyword set,
+   grouped and color-tagged by domain, mirroring real 생기부 vocabulary. */
+const KEYWORD_POOL = [
+  {k:"협동심", d:"life"}, {k:"공동체의식", d:"life"}, {k:"준법정신", d:"life"},
+  {k:"조정능력", d:"life"}, {k:"나눔실천", d:"life"}, {k:"이타심", d:"life"},
+  {k:"사교성", d:"char"}, {k:"포용력", d:"char"}, {k:"낙관성", d:"char"},
+  {k:"정서적 안정감", d:"char"}, {k:"주도성", d:"char"}, {k:"도전정신", d:"char"},
+  {k:"성실성", d:"char"}, {k:"인내심", d:"char"},
+  {k:"집중력", d:"study"}, {k:"경청능력", d:"study"}, {k:"분석력", d:"study"},
+  {k:"논리적 사고력", d:"study"}, {k:"독서습관", d:"study"}, {k:"사고력", d:"study"},
+  {k:"학업열의", d:"study"}, {k:"성취지향성", d:"study"}, {k:"탐구심", d:"study"}, {k:"실천력", d:"study"}
+];
+
+/* Build question list, shuffle option order per question (score stays attached) */
+const QUESTIONS = SUBAREAS.map(sa=>{
+  const opts = sa.options.map((o,i)=>({...o, idx:i}));
+  for(let i=opts.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [opts[i],opts[j]]=[opts[j],opts[i]];
+  }
+  return { subareaId:sa.id, domain:sa.domain, keyword:sa.keyword, situation:sa.situation, shuffledOptions:opts };
+});
+
+/* ---------------- STATE ---------------- */
+let studentName = "";
+let studentClassNo = "";
+let studentActivity = "";
+let studentStrength = "";
+let studentWeakness = "";
+let selectedKeywords = [];
+let currentIndex = 0;
+let answers = new Array(QUESTIONS.length).fill(null);
+
+/* ---------------- SCREEN 1 ---------------- */
+const screenIntro = document.getElementById('screen-intro');
+const screenQuiz = document.getElementById('screen-quiz');
+const screenReflect = document.getElementById('screen-reflect');
+const screenResult = document.getElementById('screen-result');
+const nameInput = document.getElementById('nameInput');
+const classNoInput = document.getElementById('classNoInput');
+const startBtn = document.getElementById('startBtn');
+
+function checkStartEnabled(){
+  startBtn.disabled = nameInput.value.trim().length === 0;
+}
+nameInput.addEventListener('input', checkStartEnabled);
+
+startBtn.addEventListener('click', ()=>{
+  studentName = nameInput.value.trim();
+  studentClassNo = classNoInput.value.trim();
+  screenIntro.classList.add('hidden');
+  screenQuiz.classList.remove('hidden');
+  renderQuestion();
+});
+
+/* ---------------- SCREEN 2: QUIZ ---------------- */
+document.getElementById('backBtn').addEventListener('click', ()=>{
+  if(currentIndex > 0){ currentIndex--; renderQuestion(); }
+});
+
+function subareaName(id){ const sa = SUBAREAS.find(s=>s.id===id); return sa ? sa.name : ''; }
+
+function renderQuestion(){
+  const q = QUESTIONS[currentIndex];
+  const pct = Math.round((currentIndex / QUESTIONS.length) * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressNum').textContent =
+    String(currentIndex+1).padStart(2,'0') + ' / ' + QUESTIONS.length;
+
+  const domainInfo = DOMAINS[q.domain];
+  const qDomainEl = document.getElementById('qDomain');
+  qDomainEl.textContent = domainInfo.label + ' · ' + subareaName(q.subareaId);
+  qDomainEl.style.color = domainInfo.color;
+
+  document.getElementById('qSituation').textContent = q.situation;
+
+  const optsWrap = document.getElementById('qOptions');
+  optsWrap.innerHTML = '';
+  const letters = ['A','B','C','D'];
+  q.shuffledOptions.forEach((opt, i)=>{
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = '<span class="letter">'+letters[i]+'</span><span>'+opt.t+'</span>';
+    btn.addEventListener('click', ()=> selectAnswer(opt));
+    optsWrap.appendChild(btn);
+  });
+
+  document.getElementById('backBtn').style.visibility = currentIndex === 0 ? 'hidden' : 'visible';
+}
+
+function selectAnswer(opt){
+  answers[currentIndex] = { score: opt.s, keyword: QUESTIONS[currentIndex].keyword };
+  if(currentIndex < QUESTIONS.length - 1){
+    currentIndex++;
+    renderQuestion();
+  } else {
+    goToReflect();
+  }
+}
+
+/* ---------------- SCREEN 3: REFLECT ---------------- */
+function goToReflect(){
+  screenQuiz.classList.add('hidden');
+  screenReflect.classList.remove('hidden');
+  renderKeywordPicker();
+}
+
+function renderKeywordPicker(){
+  const wrap = document.getElementById('kwPicker');
+  wrap.innerHTML = '';
+  KEYWORD_POOL.forEach(item=>{
+    const chip = document.createElement('div');
+    chip.className = 'kw-chip';
+    chip.innerHTML =
+      '<span class="box"></span><span class="dot" style="background:'+DOMAINS[item.d].color+'"></span><span>'+item.k+'</span>';
+    chip.addEventListener('click', ()=> toggleKeyword(item.k, chip));
+    wrap.appendChild(chip);
+  });
+}
+
+function toggleKeyword(k, chip){
+  const idx = selectedKeywords.indexOf(k);
+  if(idx > -1){
+    selectedKeywords.splice(idx,1);
+    chip.classList.remove('checked');
+  } else {
+    if(selectedKeywords.length >= 6) return;
+    selectedKeywords.push(k);
+    chip.classList.add('checked');
+  }
+  document.getElementById('kwLimitNote').textContent = selectedKeywords.length + ' / 6 선택됨';
+}
+
+document.getElementById('submitBtn').addEventListener('click', ()=>{
+  studentActivity = document.getElementById('activityInput').value.trim();
+  studentStrength = document.getElementById('strengthInput').value.trim();
+  studentWeakness = document.getElementById('weaknessInput').value.trim();
+  showResult();
+});
+
+/* ---------------- SCREEN 4: RESULT ---------------- */
+function showResult(){
+  screenReflect.classList.add('hidden');
+  screenResult.classList.remove('hidden');
+  document.getElementById('resultName').textContent = studentName;
+  document.getElementById('resultClassNo').textContent = studentClassNo ? '· ' + studentClassNo : '';
+
+  const subScores = {};
+  QUESTIONS.forEach((q, i)=>{
+    const ans = answers[i];
+    subScores[q.subareaId] = { total: ans.score, keyword: ans.keyword };
+  });
+
+  const finalKeywords = [];
+  Object.keys(DOMAIN_SUBAREAS).forEach(domainKey=>{
+    const subs = DOMAIN_SUBAREAS[domainKey].map(sa=>({
+      name: sa.name, total: subScores[sa.id].total, keyword: subScores[sa.id].keyword
+    }));
+    subs.sort((a,b)=> b.total - a.total);
+    subs.slice(0,2).forEach(top=>{
+      finalKeywords.push({ domain:domainKey, subareaName:top.name, keyword:top.keyword });
+    });
+  });
+
+  const grid = document.getElementById('kwGrid');
+  grid.innerHTML = '';
+  finalKeywords.forEach((fk, i)=>{
+    const card = document.createElement('div');
+    card.className = 'kw-card';
+    card.style.animationDelay = (i*0.1)+'s';
+    card.innerHTML =
+      '<div class="kw-domain" style="color:'+DOMAINS[fk.domain].color+'">'+DOMAINS[fk.domain].label+' · '+fk.subareaName+'</div>'+
+      '<div class="kw-word">'+fk.keyword+'</div>';
+    grid.appendChild(card);
+    setTimeout(()=>card.classList.add('show'), 30);
+  });
+
+  const extraRow = document.getElementById('extraKwRow');
+  extraRow.innerHTML = '';
+  const autoKeywords = new Set(finalKeywords.map(f=>f.keyword));
+  selectedKeywords.filter(k=>!autoKeywords.has(k)).forEach(k=>{
+    const pill = document.createElement('span');
+    pill.className = 'extra-kw-pill';
+    pill.textContent = '+ ' + k;
+    extraRow.appendChild(pill);
+  });
+
+  setNote('activityNote','activityNoteBody', studentActivity);
+  setNote('strengthNote','strengthNoteBody', studentStrength);
+  setNote('weaknessNote','weaknessNoteBody', studentWeakness);
+}
+
+function setNote(wrapId, bodyId, value){
+  const wrap = document.getElementById(wrapId);
+  if(value){
+    document.getElementById(bodyId).textContent = value;
+    wrap.classList.remove('hidden');
+  } else {
+    wrap.classList.add('hidden');
+  }
+}
+
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  currentIndex = 0;
+  answers = new Array(QUESTIONS.length).fill(null);
+  selectedKeywords = [];
+  screenResult.classList.add('hidden');
+  screenIntro.classList.remove('hidden');
+  nameInput.value = '';
+  classNoInput.value = '';
+  document.getElementById('activityInput').value = '';
+  document.getElementById('strengthInput').value = '';
+  document.getElementById('weaknessInput').value = '';
+  checkStartEnabled();
+});
+
+document.getElementById('saveBtn').addEventListener('click', ()=>{
+  const target = document.getElementById('doc');
+  html2canvas(target, { backgroundColor:'#FBFAF5', scale:2 }).then(canvas=>{
+    const link = document.createElement('a');
+    link.download = (studentName||'결과') + '_키워드결과.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+});
+</script>
+</body>
+</html>
