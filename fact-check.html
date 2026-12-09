@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>세특 사실 확인 도우미</title>
+<meta name="claude:search" content="나이스에서 내려받은 세특 엑셀과 학생 제출 자료를 브라우저 안에서 대조해, 다른 학생 내용이 섞였거나 자료에 없는 내용이 들어간 칸을 찾아 주는 교사용 도구입니다. 세특 문장을 사실 문장만 골라 학생이 직접 확인하는 인쇄용 확인지로 만들 수 있습니다. 흰 바탕에 빨강과 청회색 판정 표시, 학생별 칸 지도와 표로 구성된 생기부 점검기입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 생기부 마감 시즌 교무실 점검 도구, 차분하고 정확하게
+   IDEA 담임이 빨간 펜으로 표시하는 학생부 검토 대장
+   PICTURE 학생 한 명이 한 칸인 판정 지도(반별 줄), 누르면 그 학생 행으로 이동
+   COLOUR 흰 바탕, 먹색, 판정 빨강 #e3120b, 일치 청회색 #2e6f8e, 확인 필요 황토 #b7791f, 패널 #e3ecf0
+   TYPE Noto Serif KR 제목 + Noto Sans KR 본문
+   LAYOUT 제목 줄 → 파일 두 칸 → 탭(교차 검증 / 학생 확인지); 600px 아래 한 줄로 쌓기 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#5b6670,#9fb0bb);--pan:light-dark(#e3ecf0,#1a2830);--line:light-dark(#c9d5dc,#2c3f4a);--red:light-dark(#e3120b,#ff5a4e);--sl:light-dark(#2e6f8e,#6fb3d2);--amb:light-dark(#b7791f,#e0a84a);--gry:light-dark(#9aa5ad,#5d6d77)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.4vw,44px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Noto Serif KR",serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:3px solid var(--sl);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body><a id="gyback" href="./" hidden style="position:fixed;left:14px;bottom:14px;z-index:99;background:#fff;color:#12303e;border:1px solid #c9d5dc;border-radius:999px;padding:9px 16px;font:600 14px system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px -8px #12303e66">← 2학년 교무실로</a><script>if(window.desk)document.getElementById('gyback').hidden=false;</script>
+<style>
+.hero{background:#12303e;color:#f3f7f9;border-top:6px solid #e3120b;padding-bottom:clamp(90px,10vw,120px);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 80% at 85% 30%,rgba(111,179,210,.22),transparent 70%),repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 34px);pointer-events:none}
+.hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,5vw,56px);color:#fff;font-weight:900}
+.hero h1 em{font-style:normal;color:#ff8a80;display:block;font-size:.5em;font-family:"Noto Sans KR",sans-serif;font-weight:700;letter-spacing:0;margin-bottom:10px}
+.hero .lede{color:#c6d6de;margin:16px 0 20px;max-width:56ch;font-size:17px}
+.feat{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.feat button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;min-height:40px;padding:0 16px;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.feat button:hover{background:rgba(255,255,255,.2);border-color:#fff}
+.feat button::after{content:"→";opacity:.7}
+.lock{display:inline-flex;gap:10px;align-items:center;background:#0b2029;border:1px solid #2c5568;border-radius:10px;padding:10px 14px;font-size:14px;color:#c6d6de}
+.lock svg{flex:none}.lock b{color:#fff}
+.art{width:100%;max-width:470px;justify-self:end;filter:drop-shadow(0 24px 30px rgba(0,0,0,.35))}
+@media(max-width:760px){.hero .wrap{grid-template-columns:1fr}.art{justify-self:center;max-width:360px;order:-1}}
+</style>
+<header class="band hero"><div class="wrap">
+  <div>
+    <h1><em>생기부 마감 전 마지막 점검</em>세특 사실 확인 도우미</h1>
+    <p class="lede">나이스에서 내려받은 세특을 학생이 낸 자료와 한 칸씩 맞춰 봅니다. 다른 학생 글이 들어간 칸과 자료에 없는 내용을 찾아 주고, 학생이 직접 사실을 확인하는 확인지까지 만듭니다.</p>
+    <ul class="feat"><li><button type="button" data-act="check">학생 자료와 교차 검증</button></li><li><button type="button" data-act="sheet">학생별 사실 확인지</button></li><li><button type="button" data-act="xlsx">결과 엑셀 내려받기</button></li></ul>
+    <div class="lock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6fb3d2" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span><b>학생 정보는 이 화면 밖으로 나가지 않습니다.</b> 브라우저 안에서만 계산하고 AI나 서버로 보내지 않습니다.</span></div>
+  </div>
+  <svg class="art" viewBox="0 0 470 380" role="img" aria-label="빨간 펜으로 검토 중인 학생부 서류">
+    <defs><linearGradient id="pp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8eef1"/></linearGradient></defs>
+    <g transform="rotate(-7 230 200)"><rect x="70" y="40" width="270" height="320" rx="8" fill="#9fb7c3"/></g>
+    <g transform="rotate(3 230 200)"><rect x="95" y="28" width="280" height="330" rx="8" fill="url(#pp)"/>
+      <rect x="95" y="28" width="280" height="46" rx="8" fill="#2e6f8e"/><rect x="95" y="62" width="280" height="12" fill="#2e6f8e"/>
+      <text x="115" y="58" fill="#fff" font-size="17" font-weight="700" font-family="Noto Sans KR,sans-serif">세부능력 및 특기사항</text>
+      <g fill="#c3d1d8"><rect x="115" y="96" width="210" height="8" rx="4"/><rect x="115" y="116" width="235" height="8" rx="4"/><rect x="115" y="136" width="190" height="8" rx="4"/>
+      <rect x="115" y="196" width="225" height="8" rx="4"/><rect x="115" y="216" width="200" height="8" rx="4"/><rect x="115" y="236" width="230" height="8" rx="4"/>
+      <rect x="115" y="276" width="215" height="8" rx="4"/><rect x="115" y="296" width="160" height="8" rx="4"/></g>
+      <rect x="111" y="152" width="236" height="30" rx="6" fill="#ffe1de"/><rect x="119" y="163" width="200" height="8" rx="4" fill="#e3120b" opacity=".75"/>
+      <ellipse cx="229" cy="167" rx="132" ry="24" fill="none" stroke="#e3120b" stroke-width="3.5" transform="rotate(-2 229 167)"/>
+      <path d="M335 100l8 8 16-18" stroke="#2e6f8e" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M352 200l8 8 16-18" stroke="#2e6f8e" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(330 250) rotate(-14)"><circle r="56" fill="none" stroke="#e3120b" stroke-width="5"/><circle r="47" fill="none" stroke="#e3120b" stroke-width="2"/>
+      <text y="-4" text-anchor="middle" fill="#e3120b" font-size="24" font-weight="900" font-family="Noto Serif KR,serif">사실</text><text y="24" text-anchor="middle" fill="#e3120b" font-size="24" font-weight="900" font-family="Noto Serif KR,serif">확인</text></g>
+    <g transform="translate(40 268) rotate(-38)"><rect x="0" y="-9" width="150" height="18" rx="4" fill="#e3120b"/><rect x="0" y="-9" width="150" height="6" rx="3" fill="#ff6a60"/><rect x="118" y="-9" width="32" height="18" fill="#1d1d1d"/><path d="M0-9L-24 0L0 9z" fill="#f2c9a6"/><path d="M-16-3L-24 0L-16 3z" fill="#1d1d1d"/></g>
+  </svg>
+</div></header>
+
+<style>
+.files{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding-top:0;margin-top:calc(-1 * clamp(70px,8vw,96px));position:relative}
+.drop{border:1px solid var(--line);border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;background:var(--bg);box-shadow:0 14px 34px rgba(10,30,40,.14)}
+.dh{display:flex;gap:14px;align-items:center}
+.dh svg{flex:none}
+.drop .zone{border:2px dashed var(--line);border-radius:10px;padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.drop .zone span{color:var(--mut);font-size:14px}
+.drop.has{border-color:var(--sl)}
+.drop.on .zone{border-color:var(--sl);background:var(--pan)}
+.drop h2{font-size:21px;font-family:"Noto Sans KR",sans-serif;letter-spacing:0}
+.drop p{margin:0;color:var(--mut);font-size:14px}
+.drop label.pick{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.flist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.flist li{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--pan);border-radius:6px;padding:6px 6px 6px 12px;font-size:14px}
+.flist li span{overflow-wrap:anywhere}.flist li small{display:block;color:var(--mut);font-size:12px}.flist li.err{color:var(--red)}
+.flist button{min-height:36px;padding:0 10px;font-size:14px;white-space:nowrap;flex:none}
+details.cols summary{cursor:pointer;font-size:14px;color:var(--sl);min-height:32px}
+.colgrid{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.colgrid label{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.sample{font-size:13px;color:var(--mut);margin:0}
+@media(max-width:600px){.files{grid-template-columns:1fr}}
+</style>
+<section class="band files wrap" aria-label="파일 올리기">
+  <div class="drop" id="dz1">
+    <div class="dh"><svg width="46" height="54" viewBox="0 0 46 54" aria-hidden="true"><path d="M4 2h26l12 12v36a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#2e6f8e"/><path d="M30 2v12h12" fill="rgba(255,255,255,.35)"/><g stroke="#fff" stroke-width="2" opacity=".9"><path d="M9 24h26M9 32h26M9 40h26M19 20v26"/></g></svg><div><h2>1. 세특 파일</h2><p>나이스에서 내려받은 세특 엑셀이나 선생님이 직접 쓴 세특 엑셀. 이름 열과 글 열만 있으면 되고, 여러 반이나 여러 시트도 됩니다.</p></div></div>
+    <div class="zone"><span>여기에 끌어다 놓거나</span><label class="pick">파일 고르기<input type="file" id="f1" accept=".xlsx,.xls,.xlsm,.csv,.ods" multiple></label></div>
+    <ul class="flist" id="l1"></ul>
+  </div>
+  <div class="drop" id="dz2">
+    <div class="dh"><svg width="46" height="54" viewBox="0 0 46 54" aria-hidden="true"><path d="M4 2h26l12 12v36a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#e3120b"/><path d="M30 2v12h12" fill="rgba(255,255,255,.35)"/><g stroke="#fff" stroke-width="2" opacity=".9"><path d="M9 24h26M9 32h26M9 40h26M19 20v26"/></g></svg><div><h2>2. 학생 자료</h2><p>이름이 들어간 표면 양식은 상관없습니다. 리로스쿨 보고서, 구글 설문 응답, 활동지 정리표. 학번이 있으면 동명이인도 구분합니다.</p></div></div>
+    <div class="zone"><span>여기에 끌어다 놓거나</span><label class="pick">파일 고르기<input type="file" id="f2" accept=".xlsx,.xls,.xlsm,.csv,.ods" multiple></label></div>
+    <ul class="flist" id="l2"></ul>
+    <details class="cols" id="colbox" hidden><summary>비교에 쓸 열 고르기</summary><div class="colgrid" id="cols"></div></details>
+  </div>
+</section>
+
+<style>
+.tabs{display:inline-flex;gap:4px;background:var(--pan);border-radius:12px;padding:5px;margin-bottom:26px}
+.tabs button{border:0;border-radius:8px;background:transparent;font-weight:700;color:var(--mut);padding:0 22px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.note{font-size:13px;color:var(--mut);margin:0 0 14px}
+.empty{padding:40px 20px;text-align:center;color:var(--mut);background:var(--pan);border-radius:10px}
+</style>
+<main class="band wrap" style="padding-top:8px">
+  <p class="note" id="sampleNote">지금 보이는 학생과 내용은 예시입니다. 파일을 올리면 바뀝니다.</p>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-check" aria-selected="true">교차 검증</button>
+    <button role="tab" id="t-sheet" aria-selected="false">학생 확인지</button>
+  </div>
+
+<style>
+.sum{display:flex;flex-direction:column;gap:22px;margin-bottom:30px}
+.mapbox{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--bg)}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.sum h2{font-size:clamp(28px,3.8vw,42px)}
+.map{display:flex;flex-direction:column;gap:8px}
+.mrow{display:grid;grid-template-columns:4.4em minmax(0,1fr);gap:12px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line)}
+.mrow:last-child{border:0}
+.mrow b{font-size:14px;white-space:nowrap}
+.cells{display:flex;flex-wrap:wrap;gap:4px}
+.cell{width:32px;height:32px;border-radius:6px;transition:transform .12s;border:0;padding:0;min-height:0;cursor:pointer;font-size:11px;color:#fff;font-weight:700}
+.cell:hover{transform:translateY(-2px);outline:2px solid var(--ink);outline-offset:1px}
+.cell.s-bad{box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 30%,transparent)}
+.s-ok{background:var(--sl)}.s-bad{background:var(--red)}.s-check{background:var(--amb)}.s-none,.s-empty{background:var(--gry)}
+.tally{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.tally button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px 16px 12px;position:relative;overflow:hidden;min-height:0}
+.tally button i{position:absolute;left:0;top:0;right:0;height:5px;width:auto;border-radius:0}
+.tally span{font-size:14px;color:var(--mut);font-weight:500}
+.tally button[aria-pressed=true]{background:var(--pan);border-color:var(--ink)}
+
+.tally strong{font-size:clamp(28px,3.4vw,40px);line-height:1.1;font-variant-numeric:tabular-nums;font-family:"Noto Serif KR",serif}
+.tally button:first-child strong{color:var(--red)}
+@media(max-width:760px){.tally{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:420px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 10px}
+.scroll{overflow-x:auto}
+table.res{width:100%;border-collapse:collapse;font-size:15px}
+.res th{text-align:left;font-size:13px;color:var(--mut);font-weight:500;border-bottom:2px solid var(--ink);padding:10px 8px;background:var(--bg)}
+.res tr:hover td{background:color-mix(in srgb,var(--pan) 55%,transparent)}
+.res tr.r-bad td:first-child{box-shadow:inset 4px 0 var(--red)}
+.res tr.r-check td:first-child{box-shadow:inset 4px 0 var(--amb)}
+.res td{border-bottom:1px solid var(--line);padding:10px 8px;vertical-align:top}
+.res th,.res td:nth-child(-n+2){white-space:nowrap}
+.res tr.hl td{background:var(--pan)}
+.badge{display:inline-block;white-space:nowrap;font-size:13px;font-weight:700;color:#fff;border-radius:4px;padding:2px 8px}
+.why{font-size:13px;color:var(--mut);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chips span{font-size:13px;background:var(--pan);border-radius:4px;padding:1px 7px}
+.chips.miss span{background:none;border:1px dashed var(--amb)}
+.chips.oth span{background:none;border:1px solid var(--red)}
+.res details summary{cursor:pointer;color:var(--sl);font-size:14px}
+.res details p{white-space:pre-wrap;font-size:14px;margin:6px 0 0;max-width:70ch}
+
+@media(max-width:600px){.res thead{display:none}.res tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}.res td{border:0;padding:3px 0}.res td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}}
+</style>
+<section id="p-check">
+  <div class="sum">
+    <h2 id="headline">검토할 칸을 찾는 중</h2>
+    <div class="tally" id="tally"></div>
+    <div class="mapbox"><div class="map" id="map"></div><div class="legend"><span><i class="s-bad"></i>다른 학생 의심</span><span><i class="s-check"></i>확인 필요</span><span><i class="s-none"></i>자료 없음 또는 빈칸</span><span><i class="s-ok"></i>일치</span><span>칸의 숫자는 번호, 누르면 그 학생으로 이동</span></div></div>
+  </div>
+  <div class="tools"><p class="note" style="margin:0" id="tnote">칸을 누르면 그 학생으로 이동합니다. 빨간 칸부터 확인하세요.</p><button id="dlCheck">결과 엑셀로 내려받기</button></div>
+  <div class="scroll"><table class="res"><thead><tr><th>반/번호</th><th>이름</th><th>판정</th><th>본인 자료와 겹친 단어</th><th>자료에서 찾지 못한 단어</th><th>세특</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+
+<style>
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;background:var(--pan);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+.opts label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.opts input[type=text],.opts select{min-height:44px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:var(--bg);min-width:12em}
+.opts .ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);min-height:44px}
+.opts .ck input{width:20px;height:20px}
+.sheets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:22px;align-items:start}
+.sh{border:1px solid var(--line);border-radius:4px;padding:22px 22px 18px;background:light-dark(#fff,#16232a);box-shadow:0 1px 0 var(--line),0 12px 28px rgba(10,30,40,.12);position:relative}
+.sh::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:var(--sl);border-radius:4px 4px 0 0}
+.sh .kind{font-size:12px;color:var(--mut);margin:0 0 6px}
+.sh header{display:flex;justify-content:space-between;gap:10px;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:8px}
+.sh header b{font-size:18px}.sh header span{font-size:13px;color:var(--mut)}
+.sh ol{margin:0;padding-left:1.6em;display:flex;flex-direction:column;gap:6px}
+.sh li{font-size:14px;line-height:1.55;cursor:pointer;border-radius:4px;padding:2px 4px}
+.sh li:hover{background:var(--pan)}
+.sh li.off{color:var(--gry);text-decoration:line-through;list-style-type:"– "}
+.sh li.off::marker{color:var(--gry)}
+.shbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+</style>
+<section id="p-sheet" hidden>
+  <div class="opts">
+    <label>과목명<input type="text" id="subj" value="윤리와 사상"></label>
+    <label>묶음<select id="banSel"></select></label>
+    <label>인쇄 방식<select id="layout"><option value="cut" selected>여러 명 이어서 (오려 쓰기)</option><option value="one">한 명당 한 쪽</option></select></label>
+    <label class="ck"><input type="checkbox" id="noEval" checked>교사 평가 문장 빼기</label>
+    <button class="pri" id="dlSheet">확인지 내려받기 (인쇄용)</button>
+  </div>
+  <div class="shbar"><p class="note" style="margin:0">학생에게는 사실 문장만 보여 주는 것이 좋습니다. 문장을 누르면 확인지에서 빼거나 다시 넣습니다. 오려 쓰기로 뽑으면 수업반별로 학생들이 이어서 나오고, 점선을 따라 자르면 됩니다.</p><span class="note" style="margin:0" id="shCount"></span></div>
+  <div class="sheets" id="sheets"></div>
+</section>
+</main>
+
+<style>
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px)}
+.toast.show{opacity:1}
+footer{color:var(--mut);font-size:13px}
+</style>
+<footer class="band wrap" style="padding-top:0">판정은 단어 겹침으로 계산한 참고 결과입니다. 빨간 칸과 황토색 칸은 원문을 직접 읽고 확인해 주세요. 성격 유형 활동처럼 자료를 올리지 않은 활동의 내용은 '자료에서 찾지 못한 단어'로 나올 수 있습니다.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+// 세특 사실 확인 도우미 핵심 로직 (브라우저/노드 공용)
+const Core=(()=>{
+const clean=s=>String(s??'').replace(/\r/g,'').trim();
+const nm=s=>clean(s).replace(/\s+/g,'');
+const flat=s=>clean(s).replace(/[\s'"‘’“”·.,()\[\]<>＜＞:;!?~\-–—/]/g,'');
+const hdr=s=>clean(s).replace(/\s+/g,'');
+
+// 반/번호 해석
+function bbFromHakbun(v){const t=String(v??'');
+  const m3=t.match(/(\d+)\s*[\-\/.]\s*(\d+)\s*[\-\/.]\s*(\d+)/);if(m3)return{ban:+m3[2],num:+m3[3]};
+  const m=t.match(/\d{4,5}/);if(!m)return null;const d=m[0];
+  if(d.length===5)return{ban:+d.slice(1,3),num:+d.slice(3)};
+  return{ban:+d[1],num:+d.slice(2)}}
+function bbFromSlash(v){const t=String(v??'');
+  const m3=t.match(/(\d+)\s*[\-\/.]\s*(\d+)\s*[\-\/.]\s*(\d+)/);if(m3)return{ban:+m3[2],num:+m3[3]};
+  const m=t.match(/(\d+)\s*(?:반)?\s*[\/\-.]?\s*(\d+)\s*번?/);return m?{ban:+m[1],num:+m[2]}:null}
+
+// 이름 셀에서 이름만 (예: "20914 이수인", "이수인(2-9-14)")
+const NOTNAME=/^(학생|재학|전출|전입|자퇴|휴학|졸업|없음|미제출|제출|남|여|이름|성명|합계|평균)$/;
+function pickName(v){const t=clean(v);if(!t)return'';
+  const ks=t.replace(/\d+/g,' ').match(/[가-힣]{2,10}(?:\s?[가-힣]{1,3})?/g);
+  if(!ks)return nm(t);const k=ks.map(x=>x.replace(/\s+/g,'')).find(x=>!NOTNAME.test(x)&&x.length<=11&&!/반$|번$|학년$/.test(x));
+  return k||nm(t)}
+const looksName=v=>{const t=clean(v);if(!t||t.length>18)return false;const n=pickName(t);return /^[가-힣]{2,11}$/.test(n)&&!NOTNAME.test(n)};
+
+// 표 구조 알아내기: 머리글 행, 이름 열, 학번/반/번호 열
+const NAMEH=/^(이름|성명|학생명|성함|학생이름|학생성명|학생|이름\(한글\))$/;
+function layout(rows){
+  const lim=Math.min(rows.length,20);
+  // 1) 정확한 머리글
+  for(let i=0;i<lim;i++){const H=(rows[i]||[]).map(hdr);const ni=H.findIndex(c=>NAMEH.test(c));if(ni>=0)return{h:i,ni,H}}
+  // 2) 이름이 들어간 짧은 머리글 (예: 학번 이름, 이름을 쓰세요)
+  for(let i=0;i<lim;i++){const H=(rows[i]||[]).map(hdr);const ni=H.findIndex(c=>/이름|성명|성함/.test(c)&&c.length<=16&&!/파일|필명|책|도서|사상가|작가|저자/.test(c));if(ni>=0)return{h:i,ni,H}}
+  // 3) 머리글이 없으면 이름처럼 보이는 값이 많은 열
+  const W=Math.max(0,...rows.slice(0,60).map(r=>r.length));let best=-1,bs=0,start=0;
+  for(let c=0;c<W;c++){const vals=rows.slice(0,80).map(r=>r[c]);const ok=vals.filter(looksName).length;const filled=vals.filter(v=>clean(v)).length;
+    const uniq=new Set(vals.filter(looksName).map(pickName)).size;if(filled>=2&&ok/filled>=0.6&&uniq>=ok*0.7&&ok>bs){bs=ok;best=c}}
+  if(best<0)return null;
+  start=rows.findIndex(r=>looksName(r[best]));
+  const h=start-1;const H=h>=0?rows[h].map(hdr):[];
+  return{h,ni:best,H}
+}
+function idCols(H,ni){
+  const f=re=>H.findIndex((c,i)=>i!==ni&&re.test(c));
+  return{hb:f(/^(현재학번|학번)$/)>=0?(H.indexOf('현재학번')>=0?H.indexOf('현재학번'):f(/^학번$/)):f(/학번/),
+    bn:f(/^(반\/번호|반번호|반-번호)$/),b:f(/^반$/),n:f(/^(번호|번)$/),hy:f(/^학년$/)}
+}
+function fixIds(ids,body,ni){if(ids.hb>=0||ids.bn>=0||(ids.b>=0&&ids.n>=0))return ids;const W=Math.max(0,...body.map(r=>r.length));
+  for(let c=0;c<W;c++){if(c===ni)continue;const v=body.map(r=>clean(r[c])).filter(Boolean);if(v.length&&v.filter(x=>/^(\d{4,5}|\d+\s*[-\/.]\s*\d+\s*[-\/.]\s*\d+)$/.test(x)).length/v.length>=0.6)return{...ids,hb:c}}return ids}
+function bbOf(R,ids,ni){
+  let bb=null;
+  if(ids.bn>=0)bb=bbFromSlash(R[ids.bn]);
+  if(!bb&&ids.b>=0&&ids.n>=0&&clean(R[ids.b])!==''&&clean(R[ids.n])!==''){const b=parseInt(R[ids.b]),n=parseInt(R[ids.n]);if(!isNaN(b)&&!isNaN(n))bb={ban:b,num:n}}
+  if(!bb&&ids.hb>=0)bb=bbFromHakbun(R[ids.hb]);
+  if(!bb){const t=clean(R[ni]);if(/\d/.test(t))bb=bbFromHakbun(t)||bbFromSlash(t)}
+  return bb
+}
+const avgLen=(rows,c)=>{const v=rows.map(r=>clean(r[c])).filter(Boolean);return v.length?v.reduce((a,x)=>a+x.length,0)/v.length:0};
+
+// 세특 표 읽기 (나이스 내려받기, 선생님이 직접 쓴 엑셀 모두)
+const TEXTH=/세부능력|특기사항|세특|종합의견|행동특성|기재내용|기록내용|세특내용|초안|최종본|수정본|^내용$/;
+function parseSeteuk(rows,fileName){
+  const L=layout(rows);if(!L)return{error:'학생 이름 열을 찾지 못했습니다'};
+  const {h,ni,H}=L;const body=rows.slice(h+1);
+  let ti=-1;
+  const cands=H.map((c,i)=>i!==ni&&TEXTH.test(c)&&!/영재|발명|바이트|글자|자수|byte/i.test(c)?i:-1).filter(i=>i>=0);
+  if(cands.length)ti=cands.reduce((a,i)=>avgLen(body,i)>avgLen(body,a)?i:a,cands[0]);
+  if(ti<0||avgLen(body,ti)<20){let best=-1,bl=0;const W=Math.max(...body.map(r=>r.length),0);for(let c=0;c<W;c++){if(c===ni)continue;const l=avgLen(body,c);if(l>bl){bl=l;best=c}}if(best>=0&&bl>=40)ti=best}
+  if(ti<0)return{error:'세특 글이 들어 있는 열을 찾지 못했습니다'};
+  const ids=fixIds(idCols(H,ni),body,ni);const si=H.findIndex(c=>c==='과목'||c==='과목명');
+  const out=[];
+  for(let r=h+1;r<rows.length;r++){const R=rows[r]||[];if(!looksName(R[ni]))continue;const name=pickName(R[ni]);
+    const bb=bbOf(R,ids,ni);
+    out.push({file:fileName,row:r+1,name,ban:bb?.ban??null,num:bb?.num??null,subject:si>=0?clean(R[si]):'',text:clean(R[ti])});}
+  if(!out.length)return{error:'학생 행을 찾지 못했습니다'};
+  return{students:out,textCol:clean(h>=0?rows[h][ti]:'')||`${ti+1}번째 열`}
+}
+
+// 학생 자료 표 읽기
+const META=/^(순번|번호|번|아이디|id|학번|현재학번|이름|성명|학생명|성함|필명|반|학년|학년도|학기|글번호|투표|득표|1차점수|점수|조회|첨부|제출일|최종수정일|ip|타임스탬프|이메일|이메일주소|교사평가|과목코드|학생개인번호|반\/번호|반번호|학적변동구분|비고|성별|제출여부|확인)$/i;
+function parseMaterial(rows,fileName){
+  const L=layout(rows);if(!L)return{error:'학생 이름 열을 찾지 못했습니다'};
+  const {h,ni,H}=L;
+  const body=rows.slice(h+1).filter(R=>looksName((R||[])[ni]));
+  const ids=fixIds(idCols(H,ni),body,ni);
+  if(!body.length)return{error:'학생 행을 찾지 못했습니다'};
+  const W=Math.max(...body.map(r=>r.length),H.length);
+  const cols=[];
+  for(let i=0;i<W;i++){const c=H[i]||'';if(i===ni||Object.values(ids).includes(i)||META.test(c)||/타임스탬프|이메일|제출|수정일|점수|^ip$/i.test(c))continue;
+    const vals=body.map(R=>clean(R[i])).filter(v=>v&&v!=='-');if(!vals.length)continue;
+    const avg=vals.reduce((a,v)=>a+v.length,0)/vals.length;
+    if(vals.every(v=>/^[\d.\-:\/\s]+$/.test(v)))continue;
+    cols.push({i,label:(clean(h>=0?rows[h][i]:'')||`${i+1}번째 열`).replace(/\s+/g,' ').slice(0,40),on:avg>=6||/진로|전공|꿈|도서|책|제목|사상가|내용|활동|보고서|답변|소감|탐구|자료/.test(c)})}
+  const recs=body.map(R=>{const bb=bbOf(R,ids,ni);
+    return{file:fileName,name:pickName(R[ni]),ban:bb?.ban??null,num:bb?.num??null,cells:cols.map(c=>clean(R[c.i]))}});
+  return{cols,recs}
+}
+
+// 단어 뽑기
+const JOSA=['에서는','에게서','으로써','으로서','이라는','이라고','에서의','으로의','라는','라고','으로','에서','에게','까지','부터','처럼','보다','과의','와의','에는','이며','이고','이나','이란','하는','하여','하고','적인','적으로','들의','들을','들이','들은','은','는','이','가','을','를','의','에','와','과','도','만','로','들','적'];
+const STOP=new Set('활동 탐구 수업 학생 내용 관점 의미 사상 문제 결론 이해 정리 자신 생각 태도 모습 근거 바탕 과정 사회 중요 필요 통해 대한 위해 함께 다양 이를 이어 나아가 또한 특히 이후 이에 그리고 하지만 단순 스스로 하지 나아 그럼 밝히 이러한 그러나 따라서 이처럼 가장 모든 각자 서로 다른 같은 많은 여러 보고서 작성 발표 제시 평가 비교 적용 분석 사고 역량 능력 대해 관련 연결 구절 개념 정리함 원전 심화 사상가 성격 유형 탐구하기 우수 인상 의견 견해 주장 입장 측면 방안 방향 부분 경우 상황 현대 현실 실제 자료 기준 수준 결과 이유 영향 가치 사람 인간'.split(' '));
+function stem(w){for(let k=0;k<3;k++){const j=JOSA.find(s=>w.length>s.length&&w.endsWith(s));if(!j)break;w=w.slice(0,-j.length)}return w}
+function terms(text){
+  const T=new Map();
+  const q=[...String(text).matchAll(/'([^']{2,30})'/g)].map(m=>m[1].trim());
+  for(const p of q){if(/탐구하기|탐구 활동|사상가 성격/.test(p))continue;const k=flat(p);if(k.length>=2)T.set(k,{t:p,q:true})}
+  for(let w of String(text).replace(/'[^']*'/g,' ').split(/[^가-힣A-Za-z0-9]+/)){
+    if(w.length<2)continue;if(/(함|됨|임|봄|냄|힘|줌|짐|름|음|감|옴|킴|김|짚음|밝힘|보임)$/.test(w)&&w.length<=5&&!/[가-힣]{2,}(론|설|학|주의)$/.test(w))continue;
+    w=stem(w);
+    if(w.length<=6&&/(다|고|며|면|서|게|야|니|도록|는데|었|였|겠|하여|어|아|한|된|할|될|는|던|기|럼|지|요)$/.test(w)&&!/(정서|도서|순서|문서|질서|고서|광고|사고|최고|언어|영어|국어|단어|용어|자어|유아|논어|동기|위기|시기|용기|분위기|일기|무기|자기|인기|초기|후기|이야기|의지|여지|가치지|환경지|정한|유한|무한|권한|기한|대한민국|한국|비판|이론|담론|여론|토론|과지|교지)$/.test(w))continue;
+    if(w.length<2||STOP.has(w)||/^\d+$/.test(w))continue;
+    const k=flat(w);if(!T.has(k))T.set(k,{t:w,q:false})}
+  return T
+}
+
+// 교차 검증
+function crossCheck(students,materials,opts={}){
+  const N=students.length||1;
+  const docs=students.map(s=>terms(sentences(s.text).filter(x=>!x.eval).map(x=>x.t).join(' ')));
+  const df=new Map();docs.forEach(D=>D.forEach((_,k)=>df.set(k,(df.get(k)||0)+1)));
+  const mats=materials.map(m=>({...m,flat:flat(m.cells.join(' '))}));
+  const allNames=new Set([...students.map(s=>s.name),...mats.map(m=>m.name)].filter(n=>n.length>=3));
+  return students.map((s,si)=>{
+    const D=docs[si];const W=[];
+    D.forEach((v,k)=>{const f=df.get(k)||1;if(N>=8&&f/N>0.35)return;const w=Math.log((N+1)/f)*(v.q?1.6:1)*Math.min(1,0.45+k.length*0.18);W.push({k,t:v.t,w})});
+    const tot=W.reduce((a,x)=>a+x.w,0);
+    const same=m=>m.name===s.name&&(s.ban==null||m.ban==null||(m.ban===s.ban&&m.num===s.num));
+    const own=mats.filter(same);
+    const byStu=new Map();mats.forEach(m=>{const key=m.name+'|'+(m.ban??'')+'|'+(m.num??'');if(!byStu.has(key))byStu.set(key,{name:m.name,ban:m.ban,num:m.num,flat:''});byStu.get(key).flat+=m.flat});
+    const score=f=>{let a=0;const hit=[];for(const x of W){if(f.includes(x.k)){a+=x.w;hit.push(x)}}return{s:tot?a/tot:0,hit}};
+    const ownFlat=own.map(m=>m.flat).join('');
+    const o=own.length?score(ownFlat):{s:0,hit:[]};
+    let best=null;
+    for(const [key,st] of byStu){if(same(st))continue;const r=score(st.flat);if(!best||r.s>best.s)best={...r,name:st.name,ban:st.ban,num:st.num}}
+    const missing=own.length?W.filter(x=>!ownFlat.includes(x.k)).sort((a,b)=>b.w-a.w).slice(0,8).map(x=>x.t):[];
+    const otherName=[...allNames].filter(n=>n!==s.name&&s.text.includes(n));
+    let status,why;
+    if(!s.text){status='empty';why='세특이 비어 있음'}
+    else if(otherName.length){status='bad';why='세특 안에 다른 학생 이름('+otherName.join(', ')+')이 있음'}
+    else if(!own.length){status='none';why='학생 자료에서 이 학생을 찾지 못함'}
+    else if(best&&best.s>=0.25&&best.s>o.s+0.12&&best.s>=o.s*1.4){status='bad';why=`${best.name} 학생 자료와 더 많이 겹침`}
+    else if(W.length<4){status='check';why='비교할 고유 단어가 적음'}
+    else if(o.s<0.2){status='check';why='자료와 겹치는 단어가 적음'}
+    else{status='ok';why='본인 자료와 일치'}
+    return{...s,status,why,own:o.s,ownHits:o.hit.sort((a,b)=>b.w-a.w).slice(0,8).map(x=>x.t),best,bestHits:best?best.hit.sort((a,b)=>b.w-a.w).slice(0,8).map(x=>x.t):[],missing,ownCount:own.length}
+  })
+}
+
+// 확인지용 문장 나누기
+const EVAL=/돋보|우수함|뛰어남|뛰어난|탁월|인상적|기대됨|역량을|역량이|능력을 보|능력이|태도를 보|모습을 보|모습이|자세를 보|자세가|성숙한|훌륭|성실한 학생|학생임|사고력을 보|사고력이|응용력|안목|성장이/;
+function sentences(text){
+  const out=[];
+  for(const line of String(text).split(/\n+/)){
+    const parts=line.split(/(?<=[가-힣]\.)\s+/);
+    for(let p of parts){p=p.trim();if(!p)continue;if(/^[^'\s][^']{1,30}'\s*(활동|에서)/.test(p))p="'"+p;out.push({t:p,eval:EVAL.test(p)||/(보임|보여줌|드러냄|기대됨|갖춤|지님|힘이 있음|돋보임|뛰어남)\.?$/.test(p)})}
+  }
+  return out
+}
+return{parseSeteuk,parseMaterial,crossCheck,sentences,terms,nm,pickName,layout}
+})();
+if(typeof module!=='undefined')module.exports=Core;
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ST={ok:['일치','s-ok'],bad:['다른 학생 의심','s-bad'],check:['확인 필요','s-check'],none:['자료 없음','s-none'],empty:['세특 빈칸','s-empty']};
+const ORDER=['bad','check','none','empty','ok'];
+const S={seteuk:[],mats:[],results:[],filter:null,off:{},sample:true};
+
+const SAMPLE_S=[
+ {name:'김예시',ban:1,num:1,text:"'원전 심화 탐구 활동'에서 칸트의 '도덕 형이상학 정초'를 읽고 정언 명령과 인간성 정식을 정리함. 타인을 수단으로만 대하지 말라는 구절을 학교 조별 과제의 무임승차 문제에 적용함. 원칙을 일상에 적용하는 사고력이 돋보임."},
+ {name:'이보기',ban:1,num:2,text:"'원전 심화 탐구 활동'에서 밀의 '자유론'을 읽고 해악의 원칙과 개별성을 정리함. 온라인 악성 댓글 문제에 해악의 원칙을 적용하여 표현의 한계를 논함. 논리적으로 견해를 밝히는 모습을 보임."},
+ {name:'박샘플',ban:1,num:3,text:"'원전 심화 탐구 활동'에서 '맹자'를 읽고 사단과 측은지심을 정리함. 우물가 아이의 사례를 간호 현장의 공감 문제와 연결함. 진로와 사상을 잇는 태도가 우수함."},
+ {name:'최연습',ban:1,num:4,text:"'원전 심화 탐구 활동'에서 밀의 '자유론'을 읽고 해악의 원칙과 개별성을 정리함. 온라인 악성 댓글 문제에 해악의 원칙을 적용하여 표현의 한계를 논함."},
+ {name:'정가상',ban:2,num:1,text:"'원전 심화 탐구 활동'에서 롤스의 '정의론'을 읽고 무지의 베일과 차등의 원칙을 정리함. 장애 학생의 체육 수업 참여 문제에 차등의 원칙을 적용함. 생성형 AI 저작권 문제로 탐구를 넓힘."},
+ {name:'한모의',ban:2,num:2,text:""}
+];
+const SAMPLE_M=[
+ {name:'김예시',ban:1,num:1,cells:["칸트 도덕 형이상학 정초. 정언 명령, 인간성 정식. 조별 과제 무임승차는 친구를 수단으로 대하는 것이다."]},
+ {name:'이보기',ban:1,num:2,cells:["존 스튜어트 밀 자유론. 개별성. 악성 댓글은 타인에게 피해를 주므로 제한해야 한다."]},
+ {name:'박샘플',ban:1,num:3,cells:["맹자. 측은지심, 사단. 우물에 빠지려는 아이. 간호사가 되고 싶어서 공감의 의미를 생각했다."]},
+ {name:'최연습',ban:1,num:4,cells:["플라톤 국가. 동굴의 비유. 가짜뉴스와 미디어 리터러시."]},
+ {name:'정가상',ban:2,num:1,cells:["롤스 정의론. 무지의 베일, 차등의 원칙. 체육 시간 장애 학생 참여."]}
+];
+function loadSample(){S.seteuk=SAMPLE_S.map((s,i)=>({...s,file:'예시',row:i+2,subject:'윤리와 사상'}));S.mats=SAMPLE_M.map(m=>({...m,file:'예시'}));S.matCols=null}
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
+
+async function readFile(f){const buf=await f.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});return wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false})})).filter(x=>x.rows.length)}
+
+const F={s:[],m:[]};
+async function addFiles(list,kind){
+  if(typeof XLSX==='undefined'){toast('엑셀 읽기 도구를 불러오는 중입니다. 잠시 뒤 다시 올려 주세요.');return}
+  if(S.sample){S.sample=false;$('sampleNote').hidden=true;S.seteuk=[];S.mats=[]}
+  for(const f of list){
+    try{const sheets=await readFile(f);const multi=sheets.length>1;
+      if(kind==='s'){const ok=[],err=[];for(const sh of sheets){const r=Core.parseSeteuk(sh.rows,multi?`${f.name} ${sh.name}`:f.name);(r.error?err:ok).push({sh:sh.name,...r})}
+        const data=ok.flatMap(x=>x.students);const cols=[...new Set(ok.map(x=>x.textCol))].join(', ');
+        F.s.push({name:f.name,err:ok.length?null:(err[0]?.error||'읽을 표가 없습니다'),n:data.length,data,note:ok.length?`글 열: ${cols}`+(multi?` · 시트 ${ok.length}개`:''):''})}
+      else{const ok=[];let e1='';for(const sh of sheets){const r=Core.parseMaterial(sh.rows,multi?`${f.name} ${sh.name}`:f.name);if(r.error){e1=e1||r.error;continue}ok.push(r)}
+        const cols=ok.flatMap((r,k)=>r.cols.map(c=>({...c,part:k})));
+        F.m.push({name:f.name,err:ok.length?null:(e1||'읽을 표가 없습니다'),n:ok.reduce((a,r)=>a+r.recs.length,0),parts:ok,cols,note:multi&&ok.length?`시트 ${ok.length}개`:''})}
+    }catch(e){(kind==='s'?F.s:F.m).push({name:f.name,err:'파일을 읽지 못했습니다',n:0,data:[]})}
+  }
+  rebuild();
+}
+function rebuild(){
+  if(!S.sample){
+    S.seteuk=F.s.flatMap(x=>x.data);
+    S.mats=F.m.flatMap(x=>(x.parts||[]).flatMap((p,k)=>{const on=x.cols.filter(c=>c.part===k);return p.recs.map(r=>({...r,cells:r.cells.filter((_,i)=>on[i]&&on[i].on)}))}));
+    if(!F.s.length&&!F.m.length){S.sample=true;$('sampleNote').hidden=false;loadSample()}
+  }
+  renderFiles();run();
+}
+function renderFiles(){
+  const li=(x,k,i)=>`<li class="${x.err?'err':''}"><span>${esc(x.name)} · ${x.err?esc(x.err):(k==='s'?x.n+'명':x.n+'건')}${!x.err&&x.note?`<small>${esc(x.note)}</small>`:''}</span><button data-rm="${k}${i}" aria-label="${esc(x.name)} 빼기">빼기</button></li>`;
+  $('l1').innerHTML=F.s.map((x,i)=>li(x,'s',i)).join('');
+  $('l2').innerHTML=F.m.map((x,i)=>li(x,'m',i)).join('');
+  $('dz1').classList.toggle('has',F.s.length>0);$('dz2').classList.toggle('has',F.m.length>0);
+  const box=$('colbox');box.hidden=!F.m.length;
+  $('cols').innerHTML=F.m.map((x,fi)=>x.cols.map((c,ci)=>`<label><input type="checkbox" data-col="${fi}-${ci}" ${c.on?'checked':''}>${esc(c.label)}</label>`).join('')).join('');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const k=b.dataset.rm[0],i=+b.dataset.rm.slice(1);(k==='s'?F.s:F.m).splice(i,1);rebuild()});
+$('cols').addEventListener('change',e=>{const [fi,ci]=e.target.dataset.col.split('-').map(Number);F.m[fi].cols[ci].on=e.target.checked;rebuild()});
+for(const [inp,dz,k] of [['f1','dz1','s'],['f2','dz2','m']]){
+  $(inp).addEventListener('change',e=>{addFiles([...e.target.files],k);e.target.value=''});
+  const d=$(dz);d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('on')});
+  d.addEventListener('dragleave',()=>d.classList.remove('on'));
+  d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('on');addFiles([...e.dataTransfer.files],k)});
+}
+
+const bn=s=>s.ban!=null?`${s.ban}/${s.num}`:'';
+function run(){
+  S.results=S.seteuk.length?Core.crossCheck(S.seteuk,S.mats):[];
+  S.results.forEach((r,i)=>r.i=i);
+  renderCheck();renderSheets();
+}
+function renderCheck(){
+  const R=S.results;
+  if(!R.length){$('headline').textContent='세특 파일을 올려 주세요';$('map').innerHTML='';$('tally').innerHTML='';$('rows').innerHTML='';return}
+  const c={};R.forEach(r=>c[r.status]=(c[r.status]||0)+1);
+  $('headline').textContent=!S.mats.length?'학생 자료를 올리면 대조를 시작합니다':(c.bad?`${R.length}명 중 ${c.bad}명은 다른 학생 내용이 의심됩니다`:(c.check?`다른 학생 의심 칸은 없고, ${c.check}명은 확인이 필요합니다`:`${R.length}명 모두 본인 자료와 맞습니다`));
+  const bans=[...new Set(R.map(r=>r.ban))].sort((a,b)=>(a??99)-(b??99));
+  $('map').innerHTML=bans.map(b=>`<div class="mrow"><b>${b==null?'반 미상':b+'반'}</b><div class="cells">${R.filter(r=>r.ban===b).sort((x,y)=>(x.num??0)-(y.num??0)).map(r=>`<button class="cell ${ST[r.status][1]}" data-go="${r.i}" title="${esc(bn(r)+' '+r.name+' · '+ST[r.status][0])}" aria-label="${esc(r.name+' '+ST[r.status][0])}">${r.num??''}</button>`).join('')}</div></div>`).join('');
+  $('tally').innerHTML=ORDER.map(k=>`<button data-f="${k}" aria-pressed="${S.filter===k}"><i class="${ST[k][1]}"></i><span>${ST[k][0]}</span><strong>${c[k]||0}</strong></button>`).join('');
+  const rows=R.filter(r=>!S.filter||r.status===S.filter).sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||(a.ban??0)-(b.ban??0)||(a.num??0)-(b.num??0));
+  $('rows').innerHTML=rows.map(r=>`<tr id="r${r.i}" class="r-${r.status}"><td data-l="반/번호" style="white-space:nowrap">${esc(bn(r))}</td><td data-l="이름"><b>${esc(r.name)}</b></td>
+  <td data-l="판정"><span class="badge ${ST[r.status][1]}">${ST[r.status][0]}</span><div class="why">${esc(r.why)}${r.ownCount?` · 일치도 ${Math.round(r.own*100)}%`:''}</div>
+  ${r.status==='bad'&&r.best?`<div class="why">${esc(r.best.name)} 자료와 겹친 단어</div><div class="chips oth">${r.bestHits.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</td>
+  <td data-l="본인 자료와 겹친 단어"><div class="chips">${r.ownHits.map(t=>`<span>${esc(t)}</span>`).join('')}</div></td>
+  <td data-l="자료에서 찾지 못한 단어"><div class="chips miss">${r.missing.map(t=>`<span>${esc(t)}</span>`).join('')}</div></td>
+  <td data-l="세특">${r.text?`<details><summary>원문 보기</summary><p>${esc(r.text)}</p></details>`:'<span class="why">비어 있음</span>'}</td></tr>`).join('');
+}
+$('tally').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;S.filter=S.filter===b.dataset.f?null:b.dataset.f;renderCheck()});
+$('map').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;S.filter=null;renderCheck();const tr=$('r'+b.dataset.go);if(tr){document.querySelectorAll('tr.hl').forEach(x=>x.classList.remove('hl'));tr.classList.add('hl');tr.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}});
+
+// 확인지
+function sentsOf(r){return Core.sentences(r.text)}
+function isOff(r,j,s){const k=r.i+':'+j;if(k in S.off)return S.off[k];return $('noEval').checked&&s.eval}
+const fileLabel=f=>String(f||'').replace(/\.(xlsx|xls|csv)$/i,'');
+function groupList(){
+  const R=S.results.filter(r=>r.text);const v=$('banSel').value;
+  const L=R.filter(r=>v===''||(v.startsWith('f:')?r.file===v.slice(2):String(r.ban)===v.slice(2)));
+  const files=[...new Set(S.results.map(r=>r.file))];
+  return L.sort((a,b)=>files.indexOf(a.file)-files.indexOf(b.file)||(a.ban??0)-(b.ban??0)||(a.num??0)-(b.num??0));
+}
+function renderSheets(){
+  const R=S.results.filter(r=>r.text);
+  const files=[...new Set(R.map(r=>r.file))];
+  const bans=[...new Set(R.map(r=>r.ban))].sort((a,b)=>(a??99)-(b??99));
+  const sel=$('banSel'),cur=sel.value;
+  sel.innerHTML='<option value="">전체</option>'+(files.length?'<optgroup label="수업반(올린 파일)">'+files.map(f=>`<option value="f:${esc(f)}">${esc(fileLabel(f))}</option>`).join('')+'</optgroup>':'')+'<optgroup label="학급(담임반)">'+bans.map(b=>`<option value="b:${b??''}">${b==null?'반 미상':b+'반'}</option>`).join('')+'</optgroup>';
+  if([...sel.options].some(o=>o.value===cur))sel.value=cur;
+  const sub=S.seteuk.find(s=>s.subject)?.subject;if(sub&&!$('subj').dataset.touched)$('subj').value=sub;
+  const list=groupList();
+  const per=$('layout').value==='cut';
+  const gc={};list.forEach(r=>gc[r.file]=(gc[r.file]||0)+1);
+  $('shCount').textContent=`${list.length}명 · `+(per?`오려 쓰기 약 ${Object.values(gc).reduce((a,n)=>a+Math.ceil(n/2.8),0)}쪽`:`${list.length}쪽`);
+  $('sheets').innerHTML=list.length?list.map(r=>`<article class="sh"><p class="kind">${esc(($('subj').value||'과목'))} 세특 내용 확인 · ${esc(fileLabel(r.file))}</p><header><b>${esc(r.name)}</b><span>${esc(bn(r))}</span></header><ol>${sentsOf(r).map((s,j)=>`<li class="${isOff(r,j,s)?'off':''}" data-s="${r.i}:${j}" tabindex="0">${esc(s.t)}</li>`).join('')}</ol></article>`).join(''):'<div class="empty">세특 파일을 올리면 학생별 확인지가 여기에 만들어집니다.</div>';
+}
+$('sheets').addEventListener('click',e=>{const li=e.target.closest('[data-s]');if(!li)return;const [i,j]=li.dataset.s.split(':').map(Number);const r=S.results[i];const s=sentsOf(r)[j];S.off[li.dataset.s]=!isOff(r,j,s);li.classList.toggle('off')});
+$('sheets').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
+$('noEval').addEventListener('change',()=>{S.off={};renderSheets()});
+$('banSel').addEventListener('change',renderSheets);
+$('layout').addEventListener('change',renderSheets);
+$('subj').addEventListener('input',()=>{$('subj').dataset.touched=1;renderSheets()});
+
+function sheetHTML(){
+  const subj=$('subj').value.trim()||'과목';
+  const cut=$('layout').value==='cut';
+  const R=groupList();
+  const INS="아래 문장이 실제로 내가 한 활동과 맞는지 확인하세요. 사실과 다른 부분(책 제목, 사상가, 활동 내용 등)이 있으면 '다름'에 표시하고 바르게 고쳐 적으세요. 문장 표현이 아니라 사실 여부만 확인합니다.";
+  const rowsOf=r=>sentsOf(r).filter((s,j)=>!isOff(r,j,s)).map((s,j)=>`<tr><td class="c">${j+1}</td><td>${esc(s.t)}</td><td class="c">☐</td><td class="c">☐</td><td></td></tr>`).join('');
+  const head=`<thead><tr><th style="width:2.2em">번호</th><th>내용</th><th style="width:2.9em">맞음</th><th style="width:2.9em">다름</th><th style="width:${cut?26:30}%">바르게 고칠 내용</th></tr></thead>`;
+  let body;
+  if(!cut){
+    body=R.map(r=>`<section class="pg"><h1>${esc(subj)} 세부능력 및 특기사항 내용 확인</h1><table class="id"><tr><th>반/번호</th><td>${esc(bn(r))}</td><th>이름</th><td>${esc(r.name)}</td></tr></table><p class="ins">${INS}</p><table class="q">${head}<tbody>${rowsOf(r)}</tbody></table><p class="sign">확인일 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;월 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;일 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;학생 확인 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(서명)</p></section>`).join('');
+  }else{
+    const groups=[];R.forEach(r=>{let g=groups.find(x=>x.f===r.file);if(!g)groups.push(g={f:r.file,list:[]});g.list.push(r)});
+    const rowsCut=r=>sentsOf(r).filter((s,j)=>!isOff(r,j,s)).map((s,j)=>`<tr><td class="c">${j+1}</td><td>${esc(s.t)}</td><td class="c ox">○ / ✕</td></tr>`).join('');
+    const INS2="내가 한 활동과 사실이 맞으면 ○, 다르면 ✕ 표시 후 아래 칸에 바르게 고쳐 쓰기 (표현 말고 사실만 확인)";
+    body=groups.map(g=>`<section class="grp"><div class="gh"><b>${esc(subj)} 세특 내용 확인지</b><span>${esc(fileLabel(g.f))} · ${g.list.length}명 · 점선을 따라 잘라 나눠 주세요</span></div>${g.list.map(r=>`<div class="stu"><div class="cut">✂</div><div class="who"><b>${esc(r.name)}</b><span>${esc(bn(r))}</span><span class="ins">${INS2}</span><span class="sg">서명</span></div><table class="q"><tbody>${rowsCut(r)}</tbody></table><div class="fix">고칠 내용 (번호와 함께)</div></div>`).join('')}</section>`).join('');
+  }
+  const css=cut
+   ?`@page{size:A4;margin:11mm 12mm}body{font:9.5pt/1.45 "Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;color:#000;margin:0}.grp{break-after:page;page-break-after:always}.grp:last-child{break-after:auto;page-break-after:auto}.gh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #000;padding-bottom:4px}.gh b{font-size:12.5pt}.gh span{font-size:9pt}.ins{font-size:8.5pt;margin:4px 0 2px;color:#333}.stu{break-inside:avoid;page-break-inside:avoid;padding:8px 0 7px;border-top:1.5px dashed #666;position:relative;margin-top:5px}.who{display:flex;gap:10px;align-items:baseline;margin-bottom:3px}.who b{font-size:11pt;white-space:nowrap}.who span{white-space:nowrap}.who .ins{white-space:normal;flex:1;font-size:7.5pt;color:#444;margin:0}.who .sg{border-bottom:1px solid #000;min-width:6.5em;font-size:8pt;color:#444}.ox{white-space:nowrap;width:4.6em;color:#555}.fix{border:1px solid #000;border-top:0;height:1.6cm;padding:2px 5px;font-size:8pt;color:#555}.cut{position:absolute;top:-10px;left:-2px;background:#fff;font-size:11pt;line-height:1;padding-right:4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#eee;font-weight:700;white-space:nowrap}.id{margin-bottom:4px}.id th{width:4.6em}.q td{font-size:8.8pt;line-height:1.38}.c{text-align:center;width:2em}`
+   :`@page{size:A4;margin:16mm 15mm}body{font:11pt/1.6 "Malgun Gothic","맑은 고딕","Noto Sans KR",sans-serif;color:#000;margin:0}.pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto}h1{font-size:15pt;margin:0 0 10px;text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:5px 7px;vertical-align:top}th{background:#eee;font-weight:700}.id{margin-bottom:8px}.id th{width:5em}.ins{font-size:10pt;margin:8px 0}.q td{font-size:10.5pt}.c{text-align:center}.sign{margin-top:18px;text-align:right}`;
+  const tip=cut?'인쇄: Ctrl+P (맥은 ⌘+P). 수업반마다 새 쪽에서 시작하고, 학생 사이 점선을 따라 자르면 됩니다. 한 학생이 두 쪽에 나뉘지 않게 맞춰 두었습니다. 이 안내는 인쇄되지 않습니다.':'인쇄: Ctrl+P (맥은 ⌘+P). 학생 한 명이 한 쪽씩 나옵니다. 이 안내는 인쇄되지 않습니다.';
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${esc(subj)} 세특 확인지</title><style>${css}.tip{font:13px sans-serif;background:#fff6d6;padding:10px;margin-bottom:12px}@media print{.tip{display:none}}</style></head><body><div class="tip">${tip}</div>${body}</body></html>`;
+}
+const stamp=()=>{const d=new Date();return `${d.getMonth()+1}월${d.getDate()}일`};
+const dlReady=(window.claude&&window.claude.use)?Promise.resolve().then(()=>window.claude.use('downloads')).catch(()=>null):Promise.resolve(null);
+async function save(filename,data){
+  toast('파일을 준비하는 중입니다');
+  const dl=await Promise.race([dlReady,new Promise(r=>setTimeout(()=>r(null),3000))]);
+  if(dl){try{await dl.save({filename,data});toast('내려받았습니다');return}catch(e){if(e&&e.code==='declined'){toast('내려받기를 취소했습니다');return}if(e&&e.code&&!/unavailable|not_granted|capability|host/.test(e.code)){toast('내려받지 못했습니다: '+(e.message||e.code));return}}}
+  try{const blob=data instanceof Blob?data:new Blob([data],{type:'text/html'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('내려받았습니다. 다운로드 폴더를 확인해 주세요')}
+  catch(e){toast('이 화면에서는 내려받기가 막혀 있습니다. 공유용 html 파일로 열어 주세요')}
+}
+$('dlSheet').addEventListener('click',()=>{if(!S.results.some(r=>r.text)){toast('세특 파일을 먼저 올려 주세요');return}save(`세특 확인지 ${stamp()}.html`,sheetHTML())});
+$('dlCheck').addEventListener('click',()=>{
+  if(!S.results.length){toast('세특 파일을 먼저 올려 주세요');return}
+  const aoa=[['반','번호','이름','판정','이유','본인 자료 일치도(%)','더 비슷한 학생','본인 자료와 겹친 단어','자료에서 찾지 못한 단어','세특 원문','파일']];
+  [...S.results].sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||(a.ban??0)-(b.ban??0)||(a.num??0)-(b.num??0)).forEach(r=>aoa.push([r.ban??'',r.num??'',r.name,ST[r.status][0],r.why,r.ownCount?Math.round(r.own*100):'',r.status==='bad'&&r.best?r.best.name:'',r.ownHits.join(', '),r.missing.join(', '),r.text,r.file]));
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:5},{wch:5},{wch:9},{wch:13},{wch:28},{wch:10},{wch:10},{wch:30},{wch:30},{wch:80},{wch:20}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'교차 검증');
+  const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  save(`세특 교차 검증 ${stamp()}.xlsx`,new Blob([out]));
+});
+
+function showTab(t){for(const [t2,p2] of [['t-check','p-check'],['t-sheet','p-sheet']]){$(t2).setAttribute('aria-selected',t2===t);$(p2).hidden=t2!==t}}
+document.querySelector('.feat').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a==='xlsx'){showTab('t-check');$('dlCheck').scrollIntoView({block:'center'});$('dlCheck').click();return}
+  showTab(a==='sheet'?'t-sheet':'t-check');document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})});
+for(const [t,p] of [['t-check','p-check'],['t-sheet','p-sheet']])$(t).addEventListener('click',()=>{for(const [t2,p2] of [['t-check','p-check'],['t-sheet','p-sheet']]){$(t2).setAttribute('aria-selected',t2===t);$(p2).hidden=t2!==t}});
+
+loadSample();run();
+}
+</script>
+</body>
+</html>
